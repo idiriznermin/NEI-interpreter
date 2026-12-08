@@ -71,25 +71,28 @@ const std::map<std::string, Token::Type> KEYWORDS = {
 
 const std::map<std::string, Operator> OP_KEYWORDS = make_inverse_map(OPERATOR_TO_STRING);
 
-/// 0 - empty space
-/// 1 - starts a word
-/// 2 - starts an integer
-/// 3 - another
-
-int determineType(char sym)
+enum class TokenCategory
 {
-    if (sym == ' ')
-        return 0;
+    EmptySpace = 0,
+    Word = 1,
+    Integer = 2,
+    Another = 3
+};
+
+TokenCategory determine_type(char sym)
+{
+   if (sym == ' ' || sym == '\t' || sym == '\r')
+        return TokenCategory::EmptySpace;
     if (sym >= 'a' && sym <= 'z')
-        return 1;
+        return TokenCategory::Word;
     if (sym >= 'A' && sym <= 'Z')
-        return 1;
+        return TokenCategory::Word;
     if (sym >= '0' && sym <= '9')
-        return 2;
-    return 3;
+        return TokenCategory::Integer;
+    return TokenCategory::Another;
 }
 
-bool continuesType1(char sym)
+bool continues_word(char sym)
 {
     if (sym >= 'a' && sym <= 'z')
         return true;
@@ -116,42 +119,46 @@ TokenStream Lexer::tokenize(const std::string& source)
     int last_newline = 0, cnt_newlines = 0;
     while (pos < sz)
     {
-        while (pos < sz && determineType(source[pos]) == 0)
+        while (pos < sz && determine_type(source[pos]) == TokenCategory::EmptySpace)
         {
             pos++;
         }
         if (pos >= sz)
             break;
 
+        /// text in brackets
         if (source[pos] == '"')
         {
-            pos++;
+            pos ++;
             std::string text = "";
             while (pos < sz && source[pos] != '"' && source[pos] != '\n')
             {
                 text += source[pos];
-                pos++;
+                pos ++;
             }
+
             if (pos >= sz || source[pos] == '\n')
             {
                 std::cout << "Error at line " << cnt_newlines << ": unterminated string" << std::endl;
                 exit(1);
             }
+
             pos ++;
             tokens.push_back(Token(Token::Type::LITERAL_STRING, text, cnt_newlines, pos - last_newline));
             continue;
         }
-        int current_type = determineType(source[pos]);
+
+        TokenCategory current_type = determine_type(source[pos]);
         std::string curr_value = "";
 
-        if (current_type == 1)
+        if (current_type == TokenCategory::Word)
         {
             curr_value += source[pos];
-            pos++;
-            while (pos < sz && continuesType1(source[pos]))
+            pos ++;
+            while (pos < sz && continues_word(source[pos]))
             {
                 curr_value += source[pos];
-                pos++;
+                pos ++;
             }
             if (KEYWORDS.find(curr_value) == KEYWORDS.end())
                 tokens.push_back(Token(Token::Type::IDENTIFIER, curr_value, cnt_newlines, pos - last_newline));
@@ -159,13 +166,14 @@ TokenStream Lexer::tokenize(const std::string& source)
                 tokens.push_back(Token(KEYWORDS.at(curr_value), curr_value, cnt_newlines, pos - last_newline));
             continue;
         }
-        if (current_type == 2)
+
+        if (current_type == TokenCategory::Integer)
         {
             int value = 0;
             value *= 10;
             value += convert_digit(source[pos]);
             pos++;
-            while (pos < sz && determineType(source[pos]) == 2)
+            while (pos < sz && determine_type(source[pos]) == TokenCategory::Integer)
             {
                 value *= 10;
                 value += convert_digit(source[pos]);
@@ -174,8 +182,10 @@ TokenStream Lexer::tokenize(const std::string& source)
             tokens.push_back(Token(Token::Type::LITERAL_INTEGER, value, cnt_newlines, pos - last_newline));
             continue;
         }
+
         int best_matchpoint = -1;
         std::string best_match = "";
+
         for (int matchpoint = pos; matchpoint < std::min(sz, pos + 5); ++matchpoint)
         {
             curr_value += source[matchpoint];
@@ -184,6 +194,7 @@ TokenStream Lexer::tokenize(const std::string& source)
             best_matchpoint = matchpoint;
             best_match = curr_value;
         }
+
         if (best_matchpoint == -1)
         {
             std::cout << "ERROR" << std::endl;
@@ -193,7 +204,7 @@ TokenStream Lexer::tokenize(const std::string& source)
         {
             if (source[ptr] == '\n')
             {
-                cnt_newlines++;
+                cnt_newlines ++;
                 last_newline = ptr;
             }
         }
