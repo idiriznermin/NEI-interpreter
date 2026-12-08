@@ -1,0 +1,4 @@
+cd D:\repos\NEI-interpreter\NEI-interpreter
+.\build.bat
+.\nei.exe samples\read_test.nei
+.\run_tests.bat
